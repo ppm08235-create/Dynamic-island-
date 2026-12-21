@@ -88,7 +88,6 @@ jobs:
           mkdir -p app/src/main/java/com/example/dynamicisland
           cat > app/src/main/java/com/example/dynamicisland/AppsActivity.kt <<'EOF_FILE'
           package com.example.dynamicisland
-
           import android.app.Activity
           import android.content.Intent
           import android.graphics.Color
@@ -104,19 +103,14 @@ jobs:
           import android.widget.ListView
           import android.widget.Switch
           import android.widget.TextView
-
           class AppsActivity : Activity() {
-
               private class Row(val pkg: String, val name: String, val icon: Drawable)
-
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   val bgColor = 0xFF0B0B0F.toInt()
                   window.statusBarColor = bgColor
                   window.navigationBarColor = bgColor
-
                   val pm = packageManager
                   val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                   val rows = pm.queryIntentActivities(launcher, 0)
@@ -125,7 +119,6 @@ jobs:
                       .distinctBy { it.pkg }
                       .sortedBy { it.name.lowercase() }
                   val muted = Prefs.muted(this)
-
                   val listAdapter = object : BaseAdapter() {
                       override fun getCount() = rows.size
                       override fun getItem(position: Int): Any = rows[position]
@@ -160,12 +153,10 @@ jobs:
                           return line
                       }
                   }
-
                   val list = ListView(this).apply {
                       divider = null
                       adapter = listAdapter
                   }
-
                   val col = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setBackgroundColor(bgColor)
@@ -193,7 +184,6 @@ jobs:
           mkdir -p app/src/main/java/com/example/dynamicisland
           cat > app/src/main/java/com/example/dynamicisland/IslandController.kt <<'EOF_FILE'
           package com.example.dynamicisland
-
           import android.animation.Animator
           import android.animation.AnimatorListenerAdapter
           import android.animation.ValueAnimator
@@ -226,7 +216,6 @@ jobs:
           import kotlin.math.abs
           import kotlin.math.cos
           import kotlin.math.exp
-
           data class IslandItem(
               val app: String,
               val title: String,
@@ -235,27 +224,17 @@ jobs:
               val pi: PendingIntent?,
               val pkg: String?
           )
-
-          /** Damped spring curve: overshoots the target, then settles. */
           class SpringInterpolator(private val decay: Float, private val freq: Float) : Interpolator {
               override fun getInterpolation(input: Float): Float =
                   (1.0 - exp((-decay * input).toDouble()) * cos((freq * input).toDouble())).toFloat()
           }
-
-          /**
-           * Draws the island on top of everything. The overlay only exists on screen while a
-           * notification is being shown, then it shrinks away and is removed completely.
-           */
           class IslandController(private val ctx: Context) {
-
               companion object {
                   @Volatile var instance: IslandController? = null
               }
-
               private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
               private val handler = Handler(Looper.getMainLooper())
               private val hideRunnable = Runnable { hide() }
-
               private lateinit var root: LinearLayout
               private lateinit var bg: GradientDrawable
               private lateinit var iconView: ImageView
@@ -264,57 +243,42 @@ jobs:
               private lateinit var titleView: TextView
               private lateinit var bodyView: TextView
               private lateinit var lp: WindowManager.LayoutParams
-
               private var built = false
               private var attached = false
               private var animator: ValueAnimator? = null
               private var current: IslandItem? = null
               private var downX = 0f
               private var downY = 0f
-
               private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
-
               private fun collapsedW() = dp(96)
               private fun collapsedH() = dp(30)
-
               private fun expandedW(): Int {
                   val limit = ctx.resources.displayMetrics.widthPixels - dp(20)
                   return minOf((dp(360) * Prefs.width(ctx) / 100f).toInt(), limit)
               }
-
               private fun expandedH(item: IslandItem) = if (item.body.isBlank()) dp(70) else dp(94)
-
-              // ---------------------------------------------------------------- public API
-
               fun post(item: IslandItem) {
                   handler.post { present(item) }
               }
-
               fun hide() {
                   handler.removeCallbacks(hideRunnable)
                   if (!attached) return
                   animateTo(false, collapsedH()) { detach() }
               }
-
               fun destroy() {
                   handler.removeCallbacksAndMessages(null)
                   animator?.cancel()
                   detach()
                   if (instance === this) instance = null
               }
-
-              // ---------------------------------------------------------------- building
-
               private fun build() {
                   if (built) return
                   built = true
-
                   bg = GradientDrawable().apply {
                       setColor(Color.BLACK)
                       setStroke(dp(1), 0x26FFFFFF)
                       cornerRadius = collapsedH() / 2f
                   }
-
                   iconView = ImageView(ctx).apply {
                       layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) }
                       scaleType = ImageView.ScaleType.CENTER_CROP
@@ -326,7 +290,6 @@ jobs:
                           }
                       }
                   }
-
                   appView = TextView(ctx).apply {
                       setTextColor(0xFF8E8E93.toInt())
                       textSize = 11f
@@ -353,7 +316,6 @@ jobs:
                       addView(titleView)
                       addView(bodyView)
                   }
-
                   root = LinearLayout(ctx).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -364,7 +326,6 @@ jobs:
                       addView(content)
                       setOnTouchListener { _, e -> onTouch(e) }
                   }
-
                   lp = WindowManager.LayoutParams(
                       collapsedW(), collapsedH(),
                       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -381,7 +342,6 @@ jobs:
                       }
                   }
               }
-
               private fun bind(item: IslandItem) {
                   appView.text = item.app.uppercase() + "  \u00B7  now"
                   titleView.text = item.title
@@ -395,14 +355,10 @@ jobs:
                       iconView.visibility = View.GONE
                   }
               }
-
               private fun setContentAlpha(a: Float) {
                   iconView.alpha = a
                   content.alpha = a
               }
-
-              // ---------------------------------------------------------------- showing / hiding
-
               private fun present(item: IslandItem) {
                   if (!Prefs.enabled(ctx)) return
                   if (!Settings.canDrawOverlays(ctx)) return
@@ -411,7 +367,6 @@ jobs:
                   bind(item)
                   handler.removeCallbacks(hideRunnable)
                   lp.y = dp(Prefs.y(ctx))
-
                   if (!attached) {
                       lp.width = collapsedW()
                       lp.height = collapsedH()
@@ -429,7 +384,6 @@ jobs:
                   animateTo(true, expandedH(item), null)
                   handler.postDelayed(hideRunnable, Prefs.seconds(ctx) * 1000L)
               }
-
               private fun detach() {
                   if (attached) {
                       try { wm.removeView(root) } catch (e: Exception) { }
@@ -437,7 +391,6 @@ jobs:
                   attached = false
                   current = null
               }
-
               private fun animateTo(on: Boolean, targetH: Int, after: (() -> Unit)?) {
                   val w = if (on) expandedW() else collapsedW()
                   val h = if (on) targetH else collapsedH()
@@ -447,7 +400,6 @@ jobs:
                   val r0 = bg.cornerRadius
                   val c0 = content.alpha
                   val a0 = root.alpha
-
                   animator?.cancel()
                   val va = ValueAnimator.ofFloat(0f, 1f)
                   va.duration = if (on) 600L else 340L
@@ -478,9 +430,6 @@ jobs:
                   animator = va
                   va.start()
               }
-
-              // ---------------------------------------------------------------- touch
-
               private fun onTouch(e: MotionEvent): Boolean {
                   when (e.actionMasked) {
                       MotionEvent.ACTION_DOWN -> {
@@ -503,18 +452,14 @@ jobs:
                   }
                   return true
               }
-
               private fun scheduleHide() {
                   handler.removeCallbacks(hideRunnable)
                   handler.postDelayed(hideRunnable, 2000L)
               }
-
-              /** Opens the app the notification came from (same as tapping the real notification). */
               private fun openSource() {
                   val item = current
                   hide()
                   if (item == null) return
-
                   var opened = false
                   val pi = item.pi
                   if (pi != null) {
@@ -522,7 +467,7 @@ jobs:
                           if (Build.VERSION.SDK_INT >= 34) {
                               val o = ActivityOptions.makeBasic()
                               o.setPendingIntentBackgroundActivityStartMode(
-                                  ActivityOptions.MODE_BACKGROUND_ACTIVITY_ALLOWED
+                                  1
                               )
                               pi.send(ctx, 0, null, null, null, null, o.toBundle())
                           } else {
@@ -531,7 +476,6 @@ jobs:
                           opened = true
                       } catch (e: Exception) { }
                   }
-
                   val pkg = item.pkg
                   if (!opened && pkg != null) {
                       val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)
@@ -541,7 +485,6 @@ jobs:
                       }
                   }
               }
-
               private fun buzz() {
                   if (!Prefs.haptic(ctx)) return
                   try {
@@ -554,7 +497,6 @@ jobs:
           mkdir -p app/src/main/java/com/example/dynamicisland
           cat > app/src/main/java/com/example/dynamicisland/IslandListener.kt <<'EOF_FILE'
           package com.example.dynamicisland
-
           import android.app.Notification
           import android.app.NotificationManager
           import android.content.ComponentName
@@ -566,24 +508,19 @@ jobs:
           import android.media.session.PlaybackState
           import android.service.notification.NotificationListenerService
           import android.service.notification.StatusBarNotification
-
           class IslandListener : NotificationListenerService() {
-
               private var island: IslandController? = null
               private var msm: MediaSessionManager? = null
               private val hooked = mutableListOf<Pair<MediaController, MediaController.Callback>>()
               private var lastTrack = ""
               private val seen = HashMap<String, Int>()
-
               private val sessionsListener =
                   MediaSessionManager.OnActiveSessionsChangedListener { list -> hook(list) }
-
               override fun onListenerConnected() {
                   island?.destroy()
                   val c = IslandController(this)
                   island = c
                   IslandController.instance = c
-
                   msm = getSystemService(MediaSessionManager::class.java)
                   val cn = ComponentName(this, IslandListener::class.java)
                   try {
@@ -591,23 +528,19 @@ jobs:
                       hook(msm?.getActiveSessions(cn))
                   } catch (e: SecurityException) { }
               }
-
               override fun onListenerDisconnected() {
                   shutdown()
               }
-
               override fun onDestroy() {
                   shutdown()
                   super.onDestroy()
               }
-
               private fun shutdown() {
                   unhook()
                   try { msm?.removeOnActiveSessionsChangedListener(sessionsListener) } catch (e: Exception) { }
                   island?.destroy()
                   island = null
               }
-
               private fun labelOf(pkg: String): String {
                   return try {
                       packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -615,14 +548,10 @@ jobs:
                       pkg
                   }
               }
-
-              // ---------------------------------------------------------------- notifications
-
               override fun onNotificationPosted(sbn: StatusBarNotification) {
                   val ui = island ?: return
                   if (sbn.packageName == packageName) return
                   if (Prefs.muted(this).contains(sbn.packageName)) return
-
                   val n = sbn.notification
                   if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
                   if (n.category == Notification.CATEGORY_TRANSPORT) return
@@ -630,27 +559,21 @@ jobs:
                   if (n.flags and Notification.FLAG_ONGOING_EVENT != 0 &&
                       n.category != Notification.CATEGORY_CALL
                   ) return
-
-                  // Skip silent / low-importance notifications.
                   try {
                       val rm = NotificationListenerService.Ranking()
                       if (currentRanking.getRanking(sbn.key, rm) &&
                           rm.importance < NotificationManager.IMPORTANCE_DEFAULT
                       ) return
                   } catch (e: Exception) { }
-
                   val ex = n.extras
                   val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
                   val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
                       ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
                   if (title.isBlank() && text.isBlank()) return
-
-                  // Don't repeat an identical update of the same notification.
                   val hash = (title + "|" + text).hashCode()
                   if (seen[sbn.key] == hash) return
                   seen[sbn.key] = hash
                   if (seen.size > 200) seen.clear()
-
                   var icon: Drawable? = null
                   try {
                       icon = n.getLargeIcon()?.loadDrawable(this)
@@ -660,18 +583,13 @@ jobs:
                           icon = packageManager.getApplicationIcon(sbn.packageName)
                       } catch (e: Exception) { }
                   }
-
                   val app = labelOf(sbn.packageName)
                   ui.post(IslandItem(app, title.ifBlank { app }, text, icon, n.contentIntent, sbn.packageName))
               }
-
-              // ---------------------------------------------------------------- now playing
-
               private fun unhook() {
                   hooked.forEach { (c, cb) -> try { c.unregisterCallback(cb) } catch (e: Exception) { } }
                   hooked.clear()
               }
-
               private fun hook(list: List<MediaController>?) {
                   unhook()
                   list?.forEach { controller ->
@@ -687,20 +605,17 @@ jobs:
                       hooked.add(controller to cb)
                   }
               }
-
               private fun showTrack(controller: MediaController, md: MediaMetadata?) {
                   val ui = island ?: return
                   md ?: return
                   if (!Prefs.music(this)) return
                   if (controller.playbackState?.state != PlaybackState.STATE_PLAYING) return
                   if (Prefs.muted(this).contains(controller.packageName)) return
-
                   val title = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: return
                   val artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
                   val key = "${controller.packageName}|$title|$artist"
                   if (key == lastTrack) return
                   lastTrack = key
-
                   val art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                       ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
                   val d: Drawable? = art?.let { BitmapDrawable(resources, it) }
@@ -713,10 +628,9 @@ jobs:
               }
           }
           EOF_FILE
-          mkdir -p app/src/main/java/com/example/dynamicisland
+                    mkdir -p app/src/main/java/com/example/dynamicisland
           cat > app/src/main/java/com/example/dynamicisland/MainActivity.kt <<'EOF_FILE'
           package com.example.dynamicisland
-
           import android.app.Activity
           import android.app.PendingIntent
           import android.content.Intent
@@ -735,9 +649,7 @@ jobs:
           import android.widget.Switch
           import android.widget.TextView
           import android.widget.Toast
-
           class MainActivity : Activity() {
-
               private val bgColor = 0xFF0B0B0F.toInt()
               private val cardColor = 0xFF17171C.toInt()
               private val lineColor = 0xFF2A2A31.toInt()
@@ -745,21 +657,15 @@ jobs:
               private val accent = 0xFF0A84FF.toInt()
               private val green = 0xFF30D158.toInt()
               private val amber = 0xFFFFB340.toInt()
-
               private lateinit var overlayState: TextView
               private lateinit var accessState: TextView
               private lateinit var banner: TextView
-
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
               private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-
-              // ---------------------------------------------------------------- small UI helpers
-
               private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
                   setColor(color)
                   cornerRadius = dp(radius).toFloat()
               }
-
               private fun label(s: String, size: Float, color: Int, bold: Boolean = false): TextView =
                   TextView(this).apply {
                       text = s
@@ -767,7 +673,6 @@ jobs:
                       setTextColor(color)
                       if (bold) setTypeface(typeface, Typeface.BOLD)
                   }
-
               private fun card(title: String): LinearLayout {
                   val c = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
@@ -781,7 +686,6 @@ jobs:
                   c.addView(label(title, 12f, grayColor, true))
                   return c
               }
-
               private fun divider(parent: LinearLayout) {
                   parent.addView(View(this).apply {
                       setBackgroundColor(lineColor)
@@ -790,20 +694,17 @@ jobs:
                       ).apply { topMargin = dp(10) }
                   })
               }
-
               private fun row(): LinearLayout = LinearLayout(this).apply {
                   orientation = LinearLayout.HORIZONTAL
                   gravity = Gravity.CENTER_VERTICAL
                   setPadding(0, dp(12), 0, dp(12))
               }
-
               private fun twoLine(title: String, sub: String): LinearLayout = LinearLayout(this).apply {
                   orientation = LinearLayout.VERTICAL
                   layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                   addView(label(title, 16f, Color.WHITE))
                   addView(label(sub, 12f, grayColor))
               }
-
               private fun statusRow(parent: LinearLayout, title: String, sub: String, onClick: () -> Unit): TextView {
                   val r = row()
                   r.setOnClickListener { onClick() }
@@ -814,7 +715,6 @@ jobs:
                   parent.addView(r)
                   return state
               }
-
               private fun linkRow(parent: LinearLayout, title: String, sub: String, onClick: () -> Unit) {
                   val r = row()
                   r.setOnClickListener { onClick() }
@@ -823,7 +723,6 @@ jobs:
                   divider(parent)
                   parent.addView(r)
               }
-
               private fun switchRow(parent: LinearLayout, title: String, sub: String, key: String, def: Boolean) {
                   val r = row()
                   val sw = Switch(this).apply {
@@ -837,7 +736,6 @@ jobs:
                   divider(parent)
                   parent.addView(r)
               }
-
               private fun sliderRow(parent: LinearLayout, title: String, key: String, lo: Int, hi: Int, def: Int, unit: String) {
                   val prefs = Prefs.sp(this)
                   val value = label("${prefs.getInt(key, def)}$unit", 13f, grayColor)
@@ -847,7 +745,6 @@ jobs:
                   }
                   head.addView(twoLine(title, ""))
                   head.addView(value)
-
                   val sb = SeekBar(this)
                   sb.max = hi - lo
                   sb.progress = prefs.getInt(key, def) - lo
@@ -865,28 +762,21 @@ jobs:
                   parent.addView(head)
                   parent.addView(sb)
               }
-
-              // ---------------------------------------------------------------- screen
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   window.statusBarColor = bgColor
                   window.navigationBarColor = bgColor
-
                   val col = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setPadding(dp(18), dp(44), dp(18), dp(28))
                   }
-
                   col.addView(label("Dynamic Island", 30f, Color.WHITE, true))
                   col.addView(label("Notifications pop up at the top of your screen, just like on iPhone.", 14f, grayColor).apply {
                       setPadding(0, dp(4), 0, dp(14))
                   })
-
                   banner = label("", 14f, amber, true)
                   banner.setPadding(0, 0, 0, dp(14))
                   col.addView(banner)
-
                   val setup = card("SETUP")
                   overlayState = statusRow(setup, "Display over other apps", "Lets the island appear on top") {
                       startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -895,7 +785,6 @@ jobs:
                       startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                   }
                   col.addView(setup)
-
                   val test = label("Send test notification", 16f, Color.WHITE, true).apply {
                       gravity = Gravity.CENTER
                       background = shape(accent, 14)
@@ -907,7 +796,6 @@ jobs:
                       setOnClickListener { sendTest() }
                   }
                   col.addView(test)
-
                   val look = card("BEHAVIOUR")
                   switchRow(look, "Enable island", "Turn the island on or off", "enabled", true)
                   switchRow(look, "Show music", "Pop up when a new song starts", "music", true)
@@ -916,7 +804,6 @@ jobs:
                   sliderRow(look, "Position", "y", 0, 60, 8, " dp")
                   sliderRow(look, "Width", "width", 70, 110, 100, " %")
                   col.addView(look)
-
                   val more = card("MORE")
                   linkRow(more, "Choose apps", "Pick which apps can use the island") {
                       startActivity(Intent(this, AppsActivity::class.java))
@@ -925,30 +812,24 @@ jobs:
                       startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                   }
                   col.addView(more)
-
                   col.addView(label("Tap the island to open the app. Swipe it up to dismiss.", 12f, grayColor))
-
                   setContentView(ScrollView(this).apply {
                       setBackgroundColor(bgColor)
                       addView(col)
                   })
               }
-
               override fun onResume() {
                   super.onResume()
                   refresh()
               }
-
               private fun listenerOn(): Boolean {
                   val s = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
                   return s != null && s.contains(packageName)
               }
-
               private fun setState(tv: TextView, ok: Boolean) {
                   tv.text = if (ok) "\u2713 Allowed" else "Allow \u203A"
                   tv.setTextColor(if (ok) green else accent)
               }
-
               private fun refresh() {
                   val ov = Settings.canDrawOverlays(this)
                   val ac = listenerOn()
@@ -959,7 +840,6 @@ jobs:
                   else "Finish the two setup steps below to turn it on."
                   banner.setTextColor(if (ready) green else amber)
               }
-
               private fun sendTest() {
                   if (!Settings.canDrawOverlays(this)) {
                       toast("Allow display over other apps first")
@@ -990,24 +870,19 @@ jobs:
           mkdir -p app/src/main/java/com/example/dynamicisland
           cat > app/src/main/java/com/example/dynamicisland/Prefs.kt <<'EOF_FILE'
           package com.example.dynamicisland
-
           import android.content.Context
           import android.content.SharedPreferences
-
           object Prefs {
               fun sp(c: Context): SharedPreferences =
                   c.getSharedPreferences("island", Context.MODE_PRIVATE)
-
               fun enabled(c: Context) = sp(c).getBoolean("enabled", true)
               fun music(c: Context) = sp(c).getBoolean("music", true)
               fun haptic(c: Context) = sp(c).getBoolean("haptic", true)
               fun y(c: Context) = sp(c).getInt("y", 8)
               fun width(c: Context) = sp(c).getInt("width", 100)
               fun seconds(c: Context) = sp(c).getInt("seconds", 5)
-
               fun muted(c: Context): MutableSet<String> =
                   HashSet<String>(sp(c).getStringSet("muted", null) ?: emptySet<String>())
-
               fun setMuted(c: Context, s: Set<String>) {
                   sp(c).edit().putStringSet("muted", HashSet<String>(s)).apply()
               }
